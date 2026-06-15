@@ -95,6 +95,18 @@ async function seed(isMemory = false) {
       isActive: true,
     });
 
+    // Create demo end-customer (user)
+    const userPassword = await bcrypt.hash('user1234', 12);
+    await User.create({
+      name: 'Rahul Customer',
+      email: 'user@demo.com',
+      password: userPassword,
+      role: 'user',
+      businessId: business._id,
+      phone: '+91 76543 21098',
+      isActive: true,
+    });
+
     // Create settings
     await Settings.create({
       businessId: business._id,

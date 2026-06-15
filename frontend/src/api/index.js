@@ -54,6 +54,8 @@ export const apiCalls = {
   createCall: (data) => api.post('/calls', data),
   updateCall: (id, data) => api.put(`/calls/${id}`, data),
   deleteCall: (id) => api.delete(`/calls/${id}`),
+  makeVoiceCall: (data) => api.post('/voice/outbound', data),
+  initVoiceWebCall: (data) => api.post('/voice/webcall-init', data),
 }
 
 // Leads

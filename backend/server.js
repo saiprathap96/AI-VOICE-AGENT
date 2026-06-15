@@ -17,6 +17,7 @@ const settingsRoutes = require('./src/routes/settings');
 const usageRoutes = require('./src/routes/usage');
 const webhookRoutes = require('./src/routes/webhooks');
 const adminRoutes = require('./src/routes/admin');
+const voiceRoutes = require('./src/routes/voice');
 
 const app = express();
 
@@ -53,10 +54,16 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/usage', usageRoutes);
 app.use('/api/webhooks', webhookRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/voice', voiceRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// Root endpoint for Render health checks and browser visits
+app.get('/', (req, res) => {
+  res.send('AI Voice Hub API is running! 🚀');
 });
 
 // Global error handler (must be last)

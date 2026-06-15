@@ -34,7 +34,7 @@ export function AuthProvider({ children }) {
       localStorage.setItem('refreshToken', refreshToken)
       setUser(user)
       setBusiness(business)
-      return { success: true }
+      return { success: true, role: user.role }
     } catch (error) {
       return { success: false, message: error.response?.data?.message || 'Login failed' }
     }

@@ -17,7 +17,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
     password: { type: String, required: true, minlength: 6 },
-    role: { type: String, enum: ['admin', 'staff'], default: 'staff' },
+    role: { type: String, enum: ['admin', 'staff', 'user'], default: 'staff' },
     businessId: { type: mongoose.Schema.Types.ObjectId, ref: 'Business' },
     avatar: { type: String, default: null },
     isActive: { type: Boolean, default: true },

@@ -18,13 +18,20 @@ export default function Login() {
     setLoading(false)
     if (result.success) {
       toast.success('Welcome back!')
-      navigate('/dashboard')
+      const role = result.role
+      if (role === 'admin') navigate('/admin/dashboard')
+      else if (role === 'staff') navigate('/staff/dashboard')
+      else navigate('/user/dashboard')
     } else {
       toast.error(result.message || 'Login failed')
     }
   }
 
-  const useDemo = () => setForm({ email: 'admin@demo.com', password: 'demo1234' })
+  const useDemo = (type) => {
+    if (type === 'admin') setForm({ email: 'admin@demo.com', password: 'demo1234' })
+    else if (type === 'staff') setForm({ email: 'staff@demo.com', password: 'staff1234' })
+    else setForm({ email: 'user@demo.com', password: 'user1234' })
+  }
 
   return (
     <div className="min-h-screen bg-dark-900 flex">
@@ -79,13 +86,21 @@ export default function Login() {
           <h1 className="text-3xl font-bold text-white mb-2">Welcome back</h1>
           <p className="text-gray-400 mb-8">Sign in to your account to continue</p>
 
-          {/* Demo button */}
-          <button
-            onClick={useDemo}
-            className="w-full mb-6 py-3 rounded-xl border border-primary-500/30 bg-primary-500/10 text-primary-300 text-sm font-medium hover:bg-primary-500/20 transition-all duration-200"
-          >
-            ⚡ Use Demo Account (admin@demo.com / demo1234)
-          </button>
+          {/* Demo buttons */}
+          <div className="mb-6 space-y-2">
+            <p className="text-xs text-gray-600 font-medium uppercase tracking-wider mb-2">Quick Demo Access</p>
+            <div className="grid grid-cols-3 gap-2">
+              <button onClick={() => useDemo('admin')} className="py-2 px-3 rounded-xl border border-purple-500/30 bg-purple-500/10 text-purple-300 text-xs font-medium hover:bg-purple-500/20 transition-all duration-200 flex flex-col items-center gap-1">
+                <span>👑</span><span>Admin</span>
+              </button>
+              <button onClick={() => useDemo('staff')} className="py-2 px-3 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-300 text-xs font-medium hover:bg-blue-500/20 transition-all duration-200 flex flex-col items-center gap-1">
+                <span>💼</span><span>Staff</span>
+              </button>
+              <button onClick={() => useDemo('user')} className="py-2 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs font-medium hover:bg-emerald-500/20 transition-all duration-200 flex flex-col items-center gap-1">
+                <span>👤</span><span>User</span>
+              </button>
+            </div>
+          </div>
 
           <div className="flex items-center gap-3 mb-6">
             <div className="flex-1 h-px bg-white/10"></div>

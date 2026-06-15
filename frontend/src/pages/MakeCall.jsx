@@ -2,6 +2,11 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiCalls } from '../api/index'
 import toast from 'react-hot-toast'
+import Vapi from '@vapi-ai/web'
+
+// NOTE: Usually public keys go in .env, but hardcoding for immediate testing
+const VAPI_PUBLIC_KEY = '52e472bc-0ef0-4633-9447-51d31fb740e2';
+const vapi = new Vapi(VAPI_PUBLIC_KEY);
 
 const VOICES = [
   { id: 'alloy', name: 'Aria', desc: 'Professional Female', emoji: '👩‍💼' },
@@ -54,52 +59,110 @@ export default function MakeCall() {
     return () => { if (timerRef.current) clearInterval(timerRef.current) }
   }, [])
 
+  // Vapi event listeners
+  useEffect(() => {
+    const onCallStart = () => {
+      setCallState('active');
+      setDuration(0);
+      if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = setInterval(() => setDuration(d => d + 1), 1000);
+      toast.success('Call Connected! Speak now.');
+    };
+
+    const onCallEnd = () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      setCallState('ended');
+      toast.success('Call ended. The result will appear in your dashboard shortly.');
+    };
+
+    const onSpeechStart = () => {
+      // Could show a speaking indicator
+    };
+
+    const onMessage = (message) => {
+      if (message.type === 'transcript') {
+        setTranscript(prev => [...prev, {
+          speaker: message.role === 'assistant' ? 'ai' : 'customer',
+          text: message.transcript
+        }]);
+      }
+    };
+
+    const onError = (e) => {
+      console.error(e);
+      toast.error('Vapi Error: ' + e.message);
+      setCallState('idle');
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+
+    vapi.on('call-start', onCallStart);
+    vapi.on('call-end', onCallEnd);
+    vapi.on('speech-start', onSpeechStart);
+    vapi.on('message', onMessage);
+    vapi.on('error', onError);
+
+    return () => {
+      vapi.removeAllListeners();
+    };
+  }, []);
+
   useEffect(() => {
     if (transcriptRef.current) transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight
   }, [transcript])
 
-  const startSimulatedCall = async () => {
-    if (!form.customerPhone) return toast.error('Customer phone number is required')
+  const startWebCall = async () => {
+    if (!form.customerName) return toast.error('Customer name is required for web calls')
     setCallState('calling')
-    setDuration(0)
+    setSubmitting(true)
     setTranscript([])
 
-    await new Promise(r => setTimeout(r, 2000))
-    setCallState('active')
-    timerRef.current = setInterval(() => setDuration(d => d + 1), 1000)
-
-    DEMO_CONVERSATION.forEach((msg, i) => {
-      setTimeout(() => {
-        setTranscript(prev => [...prev, msg])
-      }, (i + 1) * 3000)
-    })
-
-    setTimeout(() => {
-      if (timerRef.current) clearInterval(timerRef.current)
-      setCallState('ending')
-      finishCall()
-    }, (DEMO_CONVERSATION.length + 1) * 3000)
-  }
-
-  const finishCall = async () => {
-    setSubmitting(true)
     try {
-      const res = await apiCalls.createCall(form)
-      setCompletedCall(res.data.data)
-      setCallState('ended')
-      toast.success('Call completed! Lead captured automatically.')
-    } catch (e) {
-      toast.error('Failed to save call')
+      // 1. Create call record in DB
+      const res = await apiCalls.initVoiceWebCall({
+        customerName: form.customerName,
+        customerEmail: form.customerEmail,
+        purpose: form.purpose
+      })
+      const pendingCall = res.data.data;
+      setCompletedCall(pendingCall);
+
+      // 2. Start Vapi Web SDK
+      const systemPrompt = `You are a helpful AI Voice Assistant calling on behalf of the business.
+Your primary goal is: ${form.purpose}.
+The customer's name is ${form.customerName}.
+Be polite, concise, and sound as human as possible.`;
+
+      await vapi.start({
+        model: {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          messages: [{ role: 'system', content: systemPrompt }]
+        },
+        voice: {
+          provider: '11labs',
+          voiceId: 'burt' // Using default Vapi voice ID (burt)
+        },
+        firstMessage: `Hi ${form.customerName}! I am the AI assistant. How can I help you today?`,
+        metadata: {
+          internalCallId: pendingCall._id,
+          businessId: pendingCall.businessId
+        }
+      });
+      
+      // Note: State updates to 'active' are handled by the vapi 'call-start' event
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || 'Failed to start web call')
       setCallState('idle')
     } finally {
       setSubmitting(false)
     }
   }
 
-  const endCall = () => {
+  const endCallUI = () => {
+    vapi.stop();
     if (timerRef.current) clearInterval(timerRef.current)
-    setCallState('ending')
-    finishCall()
+    setCallState('ended')
+    toast.success('Call ended. The result will appear in your calls dashboard shortly!')
   }
 
   const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -196,10 +259,11 @@ export default function MakeCall() {
           {/* Initiate button */}
           {callState === 'idle' && (
             <button
-              onClick={startSimulatedCall}
-              className="w-full py-4 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-2 text-lg"
+              onClick={startWebCall}
+              disabled={submitting}
+              className="w-full py-4 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-2 text-lg disabled:opacity-50"
             >
-              📞 Initiate AI Call
+              🎤 {submitting ? 'Connecting Mic...' : 'Test AI via Browser Audio'}
             </button>
           )}
           {callState === 'calling' && (
@@ -209,10 +273,10 @@ export default function MakeCall() {
           )}
           {callState === 'active' && (
             <button
-              onClick={endCall}
+              onClick={endCallUI}
               className="w-full py-4 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-2"
             >
-              🔴 End Call ({fmt(duration)})
+              🔴 End Call Tracking ({fmt(duration)})
             </button>
           )}
           {callState === 'ending' && (
